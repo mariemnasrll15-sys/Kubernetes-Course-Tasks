@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: hello-deployment
+
+spec:
+  replicas: 3
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+  selector:
+    matchLabels:
+      app: hello
+
+  template:
+    metadata:
+      labels:
+        app: hello
+
+    spec:
+      shareProcessNamespace: true
+
+      initContainers:
+        - name: init-done
+          image: busybox:1.36
+          command: ["sh", "-c", "echo done"]
+
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              echo "hello in MLOPS MENA COMMUNITY : $(date '+%Y-%m-%d %H:%M:%S')" > /usr/share/nginx/html/index.html
+              exec nginx -g 'daemon off;'
+
+          ports:
+            - containerPort: 80
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 5
+
+        - name: time-updater
+          image: busybox:1.36
+
+          command: ["sh", "-c"]
+          args:
+            - |
+              while true; do
+                nginx_pid=""
+
+                for comm in /proc/[0-9]*/comm; do
+                  [ -r "$comm" ] || continue
+
+                  if [ "$(cat "$comm")" = "nginx" ]; then
+                    nginx_pid="${comm#/proc/}"
+                    nginx_pid="${nginx_pid%/comm}"
+                    break
+                  fi
+                done
+
+                if [ -n "$nginx_pid" ]; then
+                  echo "hello in MLOPS MENA COMMUNITY : $(date '+%Y-%m-%d %H:%M:%S')" > "/proc/$nginx_pid/root/usr/share/nginx/html/index.html"
+                fi
+
+                sleep 5
+              done
