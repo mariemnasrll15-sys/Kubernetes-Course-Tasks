@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: webapp-api
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: webapp-api
+
+  template:
+    metadata:
+      labels:
+        app: webapp-api
+
+    spec:
+      containers:
+        - name: webapp-api
+          image: guestbook-api:v1
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+
+          envFrom:
+            - configMapRef:
+                name: webapp-config
+
+            - secretRef:
+                name: mysql-secret
