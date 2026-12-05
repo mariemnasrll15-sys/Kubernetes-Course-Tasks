@@ -1,0 +1,19 @@
+namespace: webapp-stack
+
+mysql:
+  image: mysql:8.0
+
+  writer:
+    replicas: 1
+    service: mysql-write
+
+  read:
+    replicas: 2
+    service: mysql-read
+
+  database: guestbook
+
+webapp:
+  image: guestbook-api:task3
+  replicas: 2
+  port: 8000

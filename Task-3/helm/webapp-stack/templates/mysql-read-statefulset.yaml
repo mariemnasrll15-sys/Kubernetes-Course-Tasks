@@ -1,0 +1,93 @@
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql-read
+  namespace: {{ .Values.namespace }}
+spec:
+  serviceName: mysql-read-headless
+  replicas: {{ .Values.mysql.read.replicas }}
+  selector:
+    matchLabels:
+      app: mysql-read
+  template:
+    metadata:
+      labels:
+        app: mysql-read
+    spec:
+      containers:
+        - name: mysql
+          image: {{ .Values.mysql.image }}
+          command:
+            - /bin/bash
+            - /scripts/replica-entrypoint.sh
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: MYSQL_ROOT_PASSWORD
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+            - name: replica-script
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+
+        - name: replication-setup
+          image: {{ .Values.mysql.image }}
+          command:
+            - /bin/bash
+            - /scripts/replica-setup.sh
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: MYSQL_ROOT_PASSWORD
+            - name: MYSQL_REPLICATION_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: MYSQL_REPLICATION_PASSWORD
+          volumeMounts:
+            - name: replica-setup-script
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+
+      volumes:
+        - name: replica-script
+          configMap:
+            name: mysql-replica-script
+            defaultMode: 0755
+
+        - name: replica-setup-script
+          configMap:
+            name: mysql-replica-setup
+            defaultMode: 0755
+
+  volumeClaimTemplates:
+    - metadata:
+        name: mysql-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 2Gi

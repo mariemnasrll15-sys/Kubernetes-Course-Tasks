@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-init
+  namespace: {{ .Values.namespace }}
+data:
+  01-replication-user.sh: |
+{{ .Files.Get "mysql/init/01-replication-user.sh" | indent 4 }}
