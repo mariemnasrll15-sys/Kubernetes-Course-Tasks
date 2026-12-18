@@ -1,0 +1,49 @@
+
+namespace: webapp-stack
+
+mysql:
+  image: mysql:8.0
+
+  writer:
+    replicas: 1
+    service: mysql-write
+
+  read:
+    replicas: 2
+    service: mysql-read
+
+  database: guestbook
+
+webapp:
+  image: webapp-api:task5
+  replicas: 2
+  port: 8000
+
+  startupProbe:
+    path: /health
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 30
+
+  livenessProbe:
+    path: /health
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+  readinessProbe:
+    path: /ready
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+  terminationGracePeriodSeconds: 30
+
+  preStop:
+    sleepSeconds: 10
+

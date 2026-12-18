@@ -1,8 +1,9 @@
+
 import os
 import time
 import mysql.connector
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from contextlib import asynccontextmanager
 
@@ -60,6 +61,19 @@ def check_read_db():
         connection.close()
 
 
+def check_write_db():
+    connection = get_connection(MYSQL_WRITE_HOST)
+    try:
+        cursor = connection.cursor()
+        try:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        finally:
+            cursor.close()
+    finally:
+        connection.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     for attempt in range(10):
@@ -81,6 +95,24 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=APP_TITLE, lifespan=lifespan)
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
+
+
+@app.get("/ready")
+def readiness():
+    try:
+        check_write_db()
+        check_read_db()
+        return {"status": "ready"}
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable"
+        )
 
 
 @app.get("/api/info")
